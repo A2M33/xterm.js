@@ -5,7 +5,7 @@
 
 import type { ITerminalAddon, Terminal } from '@xterm/xterm';
 import type { IWebglAddonOptions, WebglAddon as IWebglApi } from '@xterm/addon-webgl';
-import { ICharacterJoinerService, ICharSizeService, ICoreBrowserService, IRenderService, IThemeService } from 'browser/services/Services';
+import { ICharacterJoinerService, ICharSizeService, ICoreBrowserService, IRenderService, IRowLayoutService, IThemeService } from 'browser/services/Services';
 import { ITerminal } from 'browser/Types';
 import { Disposable, toDisposable } from 'common/Lifecycle';
 import { getSafariVersion, isSafari } from 'common/Platform';
@@ -62,6 +62,7 @@ export class WebglAddon extends Disposable implements ITerminalAddon, IWebglApi 
     const unsafeCore = core as any;
     const renderService: IRenderService = unsafeCore._renderService;
     const characterJoinerService: ICharacterJoinerService = unsafeCore._characterJoinerService;
+    const rowLayoutService: IRowLayoutService = unsafeCore._rowLayoutService;
     const charSizeService: ICharSizeService = unsafeCore._charSizeService;
     const coreBrowserService: ICoreBrowserService = unsafeCore._coreBrowserService;
     const decorationService: IDecorationService = unsafeCore._decorationService;
@@ -71,6 +72,7 @@ export class WebglAddon extends Disposable implements ITerminalAddon, IWebglApi 
     this._renderer = this._register(new WebglRenderer(
       terminal,
       characterJoinerService,
+      rowLayoutService,
       charSizeService,
       coreBrowserService,
       coreService,

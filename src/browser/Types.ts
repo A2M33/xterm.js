@@ -6,14 +6,14 @@
 import { IColor, ITerminalOptions } from '../common/Types';
 import { CharData, IBuffer } from '../common/buffer/Types';
 import { ICoreTerminal } from '../common/CoreTerminal';
-import { IDisposable, IRenderDimensions as IRenderDimensionsApi, Terminal as ITerminalApi } from '@xterm/xterm';
+import { IDisposable, IRenderDimensions as IRenderDimensionsApi, Terminal as ITerminalApi, IRowLayout } from '@xterm/xterm';
 import { channels, css } from '../common/Color';
 import type { IEvent } from '../common/Event';
 
 /**
  * A portion of the public API that are implemented identially internally and simply passed through.
  */
-type InternalPassthroughApis = Omit<ITerminalApi, 'buffer' | 'parser' | 'unicode' | 'modes' | 'writeln' | 'loadAddon'>;
+type InternalPassthroughApis = Omit<ITerminalApi, 'registerRowLayoutProvider' | 'buffer' | 'parser' | 'unicode' | 'modes' | 'writeln' | 'loadAddon'>;
 
 export interface ITerminal extends InternalPassthroughApis, ICoreTerminal {
   screenElement: HTMLElement | undefined;
@@ -30,6 +30,8 @@ export interface ITerminal extends InternalPassthroughApis, ICoreTerminal {
   onA11yChar: IEvent<string>;
   onA11yTab: IEvent<number>;
   onWillOpen: IEvent<HTMLElement>;
+
+  registerRowLayoutProvider(provider: (bufferRow: number) => IRowLayout | undefined): IDisposable;
 }
 
 export type CustomKeyEventHandler = (event: KeyboardEvent) => boolean;

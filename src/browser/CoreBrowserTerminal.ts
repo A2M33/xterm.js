@@ -34,13 +34,14 @@ import { DomRenderer } from './renderer/dom/DomRenderer';
 import { IRenderer } from './renderer/shared/Types';
 import { CharSizeService } from './services/CharSizeService';
 import { CharacterJoinerService } from './services/CharacterJoinerService';
+import { RowLayoutProvider, RowLayoutService } from './services/RowLayoutService';
 import { CoreBrowserService } from './services/CoreBrowserService';
 import { LinkProviderService } from './services/LinkProviderService';
 import { MouseCoordsService } from './services/MouseCoordsService';
 import { MouseEventCssClasses, MouseService } from './services/MouseService';
 import { RenderService } from './services/RenderService';
 import { SelectionService } from './services/SelectionService';
-import { ICharSizeService, ICharacterJoinerService, ICoreBrowserService, IKeyboardService, ILinkProviderService, IMouseCoordsService, IMouseService, IRenderService, ISelectionService, IThemeService } from './services/Services';
+import { ICharSizeService, ICharacterJoinerService, ICoreBrowserService, IKeyboardService, ILinkProviderService, IMouseCoordsService, IMouseService, IRenderService, IRowLayoutService, ISelectionService, IThemeService } from './services/Services';
 import { ThemeService } from './services/ThemeService';
 import { KeyboardService } from './services/KeyboardService';
 import { channels, color, rgb } from '../common/Color';
@@ -92,6 +93,7 @@ export class CoreBrowserTerminal extends CoreTerminal implements ITerminal {
   private _renderService: IRenderService | undefined;
   private _themeService: IThemeService | undefined;
   private _characterJoinerService: ICharacterJoinerService | undefined;
+  private _rowLayoutService: IRowLayoutService | undefined;
   private _selectionService: ISelectionService | undefined;
 
   /**
@@ -533,6 +535,11 @@ export class CoreBrowserTerminal extends CoreTerminal implements ITerminal {
     this._characterJoinerService = this._instantiationService.createInstance(CharacterJoinerService);
     this._instantiationService.setService(ICharacterJoinerService, this._characterJoinerService);
 
+    const rowLayoutService = this._register(this._instantiationService.createInstance(RowLayoutService));
+    this._rowLayoutService = rowLayoutService;
+    this._instantiationService.setService(IRowLayoutService, rowLayoutService);
+    this._register(rowLayoutService.onChange(() => this.refresh(0, this.rows - 1)));
+
     this._renderService = this._register(this._instantiationService.createInstance(RenderService, this.rows, this.screenElement));
     this._instantiationService.setService(IRenderService, this._renderService);
     this._register(this._renderService.onRenderedViewportChange(e => this._onRender.fire(e)));
@@ -764,6 +771,13 @@ export class CoreBrowserTerminal extends CoreTerminal implements ITerminal {
     if (this._characterJoinerService.deregister(joinerId)) {
       this.refresh(0, this.rows - 1);
     }
+  }
+
+  public registerRowLayoutProvider(provider: RowLayoutProvider): IDisposable {
+    if (!this._rowLayoutService) {
+      throw new Error('Terminal must be opened first');
+    }
+    return this._rowLayoutService.registerProvider(provider);
   }
 
   public get markers(): IMarker[] {

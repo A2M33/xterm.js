@@ -3,6 +3,7 @@
  * @license MIT
  */
 
+import type { IRowLayout, IRowLayoutJoin } from '@xterm/xterm';
 import { IRenderDimensions, IRenderer } from '../renderer/shared/Types';
 import { IColorSet, ILink, ReadonlyColorSet } from '../Types';
 import { ISelectionRedrawRequestEvent as ISelectionRequestRedrawEvent, ISelectionRequestScrollLinesEvent } from '../selection/Types';
@@ -142,6 +143,30 @@ export interface ICharacterJoinerService {
   register(handler: (text: string) => [number, number][]): number;
   deregister(joinerId: number): boolean;
   getJoinedCharacters(row: number): [number, number][];
+}
+
+export interface IResolvedRowJoin {
+  start: number;
+  end: number;
+  text: string;
+}
+export interface IResolvedRowLayout {
+  /** The buffer column shown at each visual column. */
+  visualToLogical: ArrayLike<number>;
+  /** The visual column each buffer column is shown at. */
+  logicalToVisual: ArrayLike<number>;
+  joins: ReadonlyArray<IRowLayoutJoin>;
+}
+export const IRowLayoutService = createDecorator<IRowLayoutService>('RowLayoutService');
+export interface IRowLayoutService {
+  serviceBrand: undefined;
+
+  /** Fires when the layout of all rows may have changed. */
+  readonly onChange: IEvent<void>;
+
+  registerProvider(provider: (bufferRow: number) => IRowLayout | undefined): IDisposable;
+  /** Gets how a buffer row is laid out, undefined when its cells are shown in buffer order. */
+  getLayout(bufferRow: number): IResolvedRowLayout | undefined;
 }
 
 export const IThemeService = createDecorator<IThemeService>('ThemeService');

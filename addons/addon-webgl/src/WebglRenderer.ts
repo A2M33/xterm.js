@@ -9,7 +9,8 @@ import { acquireTextureAtlas, removeTerminalFromCache, retireTerminalAtlas } fro
 import { CursorBlinkStateManager } from './CursorBlinkStateManager';
 import { observeDevicePixelDimensions } from './DevicePixelObserver';
 import { IRenderDimensions, IRenderer, IRequestRedrawEvent } from 'browser/renderer/shared/Types';
-import { ICharSizeService, ICharacterJoinerService, ICoreBrowserService, IThemeService } from 'browser/services/Services';
+import { ICharSizeService, ICharacterJoinerService, ICoreBrowserService, IResolvedRowJoin, IResolvedRowLayout, IRowLayoutService, IThemeService } from 'browser/services/Services';
+import { splitRowJoins } from 'browser/services/RowLayoutService';
 import { CharData, IBufferLine, ICellData } from 'common/buffer/Types';
 import { AttributeData } from 'common/buffer/AttributeData';
 import { CellData } from 'common/buffer/CellData';
@@ -73,6 +74,7 @@ export class WebglRenderer extends Disposable implements IRenderer {
   constructor(
     private _terminal: Terminal,
     private readonly _characterJoinerService: ICharacterJoinerService,
+    private readonly _rowLayoutService: IRowLayoutService,
     private readonly _charSizeService: ICharSizeService,
     private readonly _coreBrowserService: ICoreBrowserService,
     private readonly _coreService: ICoreService,
@@ -436,6 +438,10 @@ export class WebglRenderer extends Disposable implements IRenderer {
     let y: number;
     let row: number;
     let line: IBufferLine;
+    let layout: IResolvedRowLayout | undefined;
+    let rowJoins: IResolvedRowJoin[] | undefined;
+    let rowJoin: IResolvedRowJoin | undefined;
+    let logicalX: number;
     let joinedRanges: [number, number][];
     let isJoined: boolean;
     let skipJoinedCheckUntilX: number;
@@ -456,7 +462,8 @@ export class WebglRenderer extends Disposable implements IRenderer {
     const cursorY = this._terminal.buffer.active.baseY + this._terminal.buffer.active.cursorY;
     const viewportRelativeCursorY = cursorY - terminal.buffer.ydisp;
     // in case cursor.x == cols adjust visual cursor to cols - 1
-    const cursorX = Math.min(this._terminal.buffer.active.cursorX, terminal.cols - 1);
+    const logicalCursorX = Math.min(this._terminal.buffer.active.cursorX, terminal.cols - 1);
+    let cursorX: number;
     let lastCursorX = -1;
     const isCursorVisible =
       this._coreService.isCursorInitialized &&
@@ -483,10 +490,19 @@ export class WebglRenderer extends Disposable implements IRenderer {
       this._model.lineLengths[y] = 0;
       isCursorRow = cursorY === row;
       skipJoinedCheckUntilX = 0;
-      joinedRanges = this._characterJoinerService.getJoinedCharacters(row);
+      layout = this._rowLayoutService.getLayout(row);
+      cursorX = layout ? layout.logicalToVisual[logicalCursorX] : logicalCursorX;
+      if (layout) {
+        rowJoins = splitRowJoins(layout, line, isCursorRow ? cursorX : -1, x => this._model.selection.isCellSelected(this._terminal, x, row));
+        joinedRanges = [];
+      } else {
+        rowJoins = undefined;
+        joinedRanges = this._characterJoinerService.getJoinedCharacters(row);
+      }
       for (x = 0; x < terminal.cols; x++) {
         lastBg = this._cellColorResolver.result.bg;
-        line.loadCell(x, cell);
+        logicalX = layout ? layout.visualToLogical[x] : x;
+        line.loadCell(logicalX, cell);
 
         if (x === 0) {
           lastBg = this._cellColorResolver.result.bg;
@@ -533,8 +549,24 @@ export class WebglRenderer extends Disposable implements IRenderer {
           }
         }
 
+        // Draw the joins of the row's layout, these are already split where it's needed
+        rowJoin = undefined;
+        if (rowJoins && rowJoins.length > 0 && x === rowJoins[0].start) {
+          rowJoin = rowJoins.shift()!;
+          if (rowJoin.end - rowJoin.start > 1 && rowJoin.text.length > 1) {
+            isJoined = true;
+            lastCharX = rowJoin.end - 1;
+            cell = new JoinedCellData(cell, rowJoin.text, rowJoin.end - rowJoin.start);
+          }
+        }
+
         chars = cell.getChars();
         code = cell.getCode();
+        if (rowJoin && rowJoin.end - rowJoin.start === 1) {
+          // The text replaces a single cell, for example with a mirrored bracket
+          chars = rowJoin.text;
+          code = chars.length > 1 ? 0x1FFFFF : chars.charCodeAt(0);
+        }
         i = ((y * terminal.cols) + x) * RenderModelConstants.INDICIES_PER_CELL;
 
         if (!rowHasBlinkingCells && cell.isBlink()) {
@@ -542,7 +574,7 @@ export class WebglRenderer extends Disposable implements IRenderer {
         }
 
         // Load colors/resolve overrides into work colors
-        this._cellColorResolver.resolve(cell, x, row, this.dimensions.device.cell.width, this.dimensions.device.cell.height);
+        this._cellColorResolver.resolve(cell, logicalX, row, this.dimensions.device.cell.width, this.dimensions.device.cell.height);
 
         // Override colors for cursor cell
         if (isCursorVisible && row === cursorY) {

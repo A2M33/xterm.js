@@ -5,18 +5,33 @@
 
 import { getWindow } from '../Dom';
 import { getCoords, getCoordsRelativeToElement } from '../input/Mouse';
-import { ICharSizeService, IMouseCoordsService, IRenderService } from './Services';
+import { IBufferService } from '../../common/services/Services';
+import { visualToLogicalColumn } from './RowLayoutService';
+import { ICharSizeService, IMouseCoordsService, IRenderService, IRowLayoutService } from './Services';
 
 export class MouseCoordsService implements IMouseCoordsService {
   public serviceBrand: undefined;
 
   constructor(
     @ICharSizeService private readonly _charSizeService: ICharSizeService,
-    @IRenderService private readonly _renderService: IRenderService
+    @IRenderService private readonly _renderService: IRenderService,
+    @IBufferService private readonly _bufferService: IBufferService,
+    @IRowLayoutService private readonly _rowLayoutService: IRowLayoutService
   ) {
   }
 
   public getCoords(event: {clientX: number, clientY: number}, element: HTMLElement, colCount: number, rowCount: number, isSelection?: boolean): [number, number] | undefined {
+    const coords = this._getVisualCoords(event, element, colCount, rowCount, isSelection);
+    const layout = coords && this._rowLayoutService.getLayout(coords[1] - 1 + this._bufferService.buffer.ydisp);
+    if (!layout) {
+      return coords;
+    }
+    const cell = this._getVisualCoords(event, element, colCount, rowCount)![0];
+    coords[0] = visualToLogicalColumn(layout, cell - 1, isSelection ? coords[0] > cell : undefined) + 1;
+    return coords;
+  }
+
+  private _getVisualCoords(event: {clientX: number, clientY: number}, element: HTMLElement, colCount: number, rowCount: number, isSelection?: boolean): [number, number] | undefined {
     return getCoords(
       getWindow(element),
       event,

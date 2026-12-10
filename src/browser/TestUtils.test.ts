@@ -4,7 +4,7 @@
  */
 
 import { IDisposable, IMarker, ILinkProvider, IDecorationOptions, IDecoration, IRenderDimensions as IRenderDimensionsApi } from '@xterm/xterm';
-import { ICharacterJoinerService, ICharSizeService, ICoreBrowserService, IMouseService, IRenderService, ISelectionService, IThemeService } from './services/Services';
+import { ICharacterJoinerService, ICharSizeService, ICoreBrowserService, IMouseService, IRenderService, IResolvedRowLayout, IRowLayoutService, ISelectionService, IThemeService } from './services/Services';
 import { IRenderDimensions, IRenderer, IRequestRedrawEvent } from './renderer/shared/Types';
 import { IColorSet, ITerminal, ILinkifier2, IBrowser, IViewport, ICompositionHelper, CharacterJoinerHandler, IBufferRange, ReadonlyColorSet, IBufferElementProvider } from './Types';
 import { IAttributeData, IBuffer, IBufferLine, IBufferSet, ICellData } from '../common/buffer/Types';
@@ -216,6 +216,7 @@ export class MockTerminal implements ITerminal {
     throw new Error('Method not implemented.');
   }
   public registerCharacterJoiner(handler: CharacterJoinerHandler): number { return 0; }
+  public registerRowLayoutProvider(): IDisposable { throw new Error('Method not implemented.'); }
   public deregisterCharacterJoiner(joinerId: number): void { }
 }
 
@@ -469,6 +470,18 @@ export class MockCharacterJoinerService implements ICharacterJoinerService {
   }
   public getJoinedCharacters(row: number): [number, number][] {
     return [];
+  }
+}
+
+export class MockRowLayoutService implements IRowLayoutService {
+  public serviceBrand: undefined;
+  public onChange: IEvent<void> = new Emitter<void>().event;
+  public layout: IResolvedRowLayout | undefined;
+  public registerProvider(): IDisposable {
+    throw new Error('Method not implemented.');
+  }
+  public getLayout(): IResolvedRowLayout | undefined {
+    return this.layout;
   }
 }
 

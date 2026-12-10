@@ -12,7 +12,7 @@ import { AddonManager } from '../../common/public/AddonManager';
 import { BufferNamespaceApi } from '../../common/public/BufferNamespaceApi';
 import { ParserApi } from '../../common/public/ParserApi';
 import { UnicodeApi } from '../../common/public/UnicodeApi';
-import { IBufferNamespace as IBufferNamespaceApi, IDecoration, IDecorationOptions, IDisposable, ILinkProvider, ILocalizableStrings, IMarker, IModes, IParser, IRenderDimensions, ITerminalAddon, Terminal as ITerminalApi, ITerminalInitOnlyOptions, IUnicodeHandling } from '@xterm/xterm';
+import { IBufferNamespace as IBufferNamespaceApi, IDecoration, IDecorationOptions, IDisposable, ILinkProvider, IBufferLine, ILocalizableStrings, IMarker, IModes, IParser, IRenderDimensions, IRowLayout, ITerminalAddon, Terminal as ITerminalApi, ITerminalInitOnlyOptions, IUnicodeHandling } from '@xterm/xterm';
 import type { IEvent } from '../../common/Event';
 
 /**
@@ -165,6 +165,13 @@ export class Terminal extends Disposable implements ITerminalApi {
   }
   public deregisterCharacterJoiner(joinerId: number): void {
     this._core.deregisterCharacterJoiner(joinerId);
+  }
+  public registerRowLayoutProvider(provider: (bufferRow: number, line: IBufferLine) => IRowLayout | undefined): IDisposable {
+    this._checkProposedApi();
+    return this._core.registerRowLayoutProvider(bufferRow => {
+      const line = this.buffer.active.getLine(bufferRow);
+      return line && provider(bufferRow, line);
+    });
   }
   public registerMarker(cursorYOffset: number = 0): IMarker {
     this._verifyIntegers(cursorYOffset);

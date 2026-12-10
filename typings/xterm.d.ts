@@ -1261,6 +1261,23 @@ declare module '@xterm/xterm' {
     registerCharacterJoiner(handler: (text: string) => [number, number][]): number;
 
     /**
+     * (EXPERIMENTAL) Registers a provider that decides where the cells of a row
+     * are shown, for example to show right-to-left text in reading order. The
+     * buffer doesn't change, so copied and searched text keeps its order.
+     *
+     * Providers are called in the order they were registered until one returns
+     * a layout. They're called every time a row is rendered and for mouse
+     * events, so they should be fast and cache their results. Character joiners
+     * are not used on a row that has a layout, use {@link IRowLayout.joins}
+     * instead. Layouts are only drawn by the webgl renderer.
+     *
+     * @param provider A function that gets the row's index in the buffer and
+     * its line, and returns the row's layout or undefined to show the cells in
+     * the order they have in the buffer.
+     */
+    registerRowLayoutProvider(provider: (bufferRow: number, line: IBufferLine) => IRowLayout | undefined): IDisposable;
+
+    /**
      * Deregisters the character joiner if one was registered. Note that
      * character joiners are only used by the webgl renderer.
      * @param joinerId The character joiner's ID (returned after register)
@@ -1513,6 +1530,46 @@ declare module '@xterm/xterm' {
      * as XSS.
      */
     allowNonHttpProtocols?: boolean;
+  }
+
+  /**
+   * (EXPERIMENTAL) Where the cells of a row are shown.
+   */
+  interface IRowLayout {
+    /**
+     * The buffer column to show at each visual column. It must contain every
+     * column from 0 to {@link Terminal.cols} - 1 exactly once. The 2 columns of
+     * a wide character must stay next to each other in the same order.
+     */
+    readonly visualToLogical: ArrayLike<number>;
+
+    /**
+     * Ranges of visual columns to draw as a single unit. They must be sorted
+     * and must not overlap.
+     */
+    readonly joins?: ReadonlyArray<IRowLayoutJoin>;
+  }
+
+  /**
+   * (EXPERIMENTAL) A range of visual columns to draw as a single unit.
+   */
+  interface IRowLayoutJoin {
+    /**
+     * The first visual column (inclusive).
+     */
+    readonly start: number;
+
+    /**
+     * The last visual column (exclusive).
+     */
+    readonly end: number;
+
+    /**
+     * The text to draw, which defaults to the text of the range in buffer
+     * order. It's not used when the selection, the cursor or a style change
+     * splits the range.
+     */
+    readonly text?: string;
   }
 
   /**
